@@ -1,0 +1,57 @@
+# FeinList: local environment, secrets, library, downloaded artwork and caches
+.venv/
+.cache/
+.tmp/
+.data/
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.coverage*
+htmlcov/
+node_modules/
+*.log
+.env
+.env.*
+!.env.example
+*_api_key*.json
+*_credentials*.json
+credentials.json
+secrets.json
+*.sqlite
+*.sqlite3
+*.db
+*.sqlite-wal
+*.sqlite-shm
+*.sqlite3-wal
+*.sqlite3-shm
+*.sqlite-journal
+*.sqlite3-journal
+*.db-wal
+*.db-shm
+*.db-journal
+api_keys*.json
+# Personal import/export files kept beside the source code.
+/*.csv
+/*.tsv
+/*.xlsx
+/*.xls
+/dist*/
+/logs/
+/build/
+/backups/
+/exports/
+/poster-packs/
+FeinList-*.json
+FeinList-*.zip
+library.json
+/*.zip
+/*.7z
+/*.rar
+# Local agent instructions and machine configuration.
+/AGENTS.md
+/.agents/
+/.codex/
+/.aws/
+# Windows Explorer metadata.
+Thumbs.db
+Desktop.ini

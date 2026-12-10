@@ -1,0 +1,20 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1300" height="650" viewBox="0 0 1300 650">
+    <defs>
+      <linearGradient id="bg" x2="0.7" y2="1"><stop stop-color="#49463e"/><stop offset="1" stop-color="#2d3230"/></linearGradient>
+      <radialGradient id="glow"><stop stop-color="#ffe4ad" stop-opacity=".8"/><stop offset="1" stop-color="#e9a568" stop-opacity="0"/></radialGradient>
+      <linearGradient id="gold" x2=".7" y2="1"><stop stop-color="#ffe6a1"/><stop offset=".5" stop-color="#b27d36"/><stop offset="1" stop-color="#4c3d25"/></linearGradient>
+      <linearGradient id="mist" x2="0" y2="1"><stop stop-color="#bed8cd" stop-opacity="0"/><stop offset="1" stop-color="#bed8cd" stop-opacity=".8"/></linearGradient>
+      <filter id="blur"><feGaussianBlur stdDeviation="18"/></filter>
+      <filter id="grain"><feTurbulence baseFrequency=".7" numOctaves="3" stitchTiles="stitch"/></filter>
+    </defs>
+    <rect width="100%" height="100%" fill="url(#bg)"/>
+    <circle cx="935" cy="245" r="310" fill="url(#glow)" opacity=".8"/><circle cx="935" cy="245" r="176" fill="#d6a579"/>
+      <circle cx="935" cy="245" r="176" fill="none" stroke="#f2c38f" stroke-opacity=".4" stroke-width="2"/>
+      <path d="M0 530Q390 120 780 390Q1050 450 1300 280V650H0" fill="#8c6950"/>
+      <path d="M0 580Q330 300 800 500Q1070 410 1300 475V650H0" fill="#5d4b3f"/>
+      <path d="M0 650Q520 370 1300 650" fill="#322f2c"/><path d="M160 615Q630 395 1300 650" fill="none" stroke="#bc9267" stroke-opacity=".55" stroke-width="2"/>
+      <path d="m940 498 8-42 10 42 8 15h-34Z" fill="#252a28"/><circle cx="949" cy="451" r="5" fill="#252a28"/>
+      <path d="M770 125 1040 45" stroke="#d3b395" stroke-opacity=".15"/>
+      <circle cx="1150" cy="88" r="2" fill="#cebea4"/><circle cx="745" cy="100" r="1.5" fill="#cebea4"/>
+    <rect width="100%" height="100%" opacity=".045" filter="url(#grain)"/>
+    </svg>

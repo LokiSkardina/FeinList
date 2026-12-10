@@ -1,0 +1,52 @@
+(async()=>{
+ const checks=[],$=s=>document.querySelector(s),wait=(ms=50)=>new Promise(r=>setTimeout(r,ms));
+ const assert=(v,label)=>{if(!v)throw Error(label);checks.push(label);};
+ const until=async(f,label)=>{for(let i=0;i<500;i++){if(f())return;await wait(30);}throw Error('Timed out: '+label);};
+ const idle=()=>until(()=>!matchingState.busy&&!matchingState.running&&!coverBusy&&!posterState.busy,'idle');
+ const close=async()=>{for(const d of [...document.querySelectorAll('dialog[open]')].reverse())d.close();await wait(120);};
+ const menu=async()=>{$('#detail-cover-toggle').click();await wait();};
+ try{
+  const canvas=document.createElement('canvas');canvas.width=120;canvas.height=180;const c=canvas.getContext('2d');c.fillStyle='#304748';c.fillRect(0,0,120,180);c.fillStyle='#dca881';c.fillRect(10,10,100,130);
+  await pywebview.api.test_image('poster.png',canvas.toDataURL());
+  const item=await callApi('add_item',{title:'Portal 2',category:'game',source_provider:'steam',source_id:'620',status:'played'}),other=await callApi('add_item',{title:'Portal',category:'game',source_provider:'steam',source_id:'400'});
+  await pywebview.api.poster_official(item.id);await openDetail(item.id);await $('.detail-cover').decode();await menu();
+  assert($('[data-cover-type=official]')&&!$('[data-cover-type=official]').disabled&&$('[data-cover-type=generated]').disabled,'Variant menu shows availability');
+  await pywebview.api.test_select();$('#detail-cover-replace').click();await idle();
+  assert($('[data-cover-type=generated]').disabled&&$('[data-cover-type=custom]').disabled&&!$('#detail-cover-toggle').disabled,'Cancelling the picker preserves unavailable variants and restores actions');
+  await pywebview.api.test_image('invalid.png','data:image/png;base64,YmFk');await pywebview.api.test_select('invalid.png');await menu();$('#detail-cover-replace').click();await idle();
+  assert($('#detail-error').textContent&&$('[data-cover-type=generated]').disabled&&$('[data-cover-type=custom]').disabled&&!$('#detail-cover-toggle').disabled,'A failed image selection preserves unavailable variants and restores actions');
+  await menu();
+  await pywebview.api.test_select('poster.png');$('#detail-cover-replace').click();await idle();
+  assert(detailItem.active_cover_type==='custom'&&detailItem.official_cover_path&&detailItem.custom_cover_path,'Choosing a local image keeps the official variant');
+  assert($('[data-cover-type=generated]').disabled,'An unavailable generated cover stays disabled after choosing a custom image');
+  await menu();$('[data-cover-type=official]').click();await idle();assert(detailItem.display_cover_type==='official','Switch to official');
+  assert($('[data-cover-type=generated]').disabled,'An unavailable generated cover stays disabled after switching variants');
+  await menu();$('[data-cover-type=custom]').click();await idle();assert(detailItem.display_cover_type==='custom','Switch back to custom');await close();
+  await pywebview.api.journey_window_size(980,720);await wait(200);settingsState.tab='transfer';await openSettings();
+  $('#poster-default').closest('details').open=true;$('#poster-default').scrollIntoView({block:'start'});await wait();
+  assert($('#poster-import')&&$('#poster-rescan'),'Compact poster settings are available in Library');
+  $('#poster-default').value='generated';$('#poster-default').dispatchEvent(new Event('change',{bubbles:true}));await preferenceQueue;await wait(150);
+  assert((await callApi('get_item',item.id)).display_cover_type==='custom','Global preference keeps explicit custom choice');
+  await pywebview.api.poster_capture_folders();for(const button of document.querySelectorAll('[data-poster-folder]'))button.click();await wait(150);
+  assert((await pywebview.api.poster_capture_folders()).length===3,'All three folder buttons use dedicated project-local folders');
+  await wait(250);await pywebview.api.journey_snapshot('poster-settings');await pywebview.api.poster_pack_fixture(false);$('#poster-import').click();await until(()=>$('#poster-confirm'),'Pack preview');await idle();
+  assert(posterState.preview.matched===1&&!(await callApi('get_item',item.id)).generated_cover_path,'Manifest matches a work before any poster is saved');
+  await wait(250);await pywebview.api.journey_snapshot('poster-pack-preview');$('#poster-confirm').click();await idle();
+  let saved=await callApi('get_item',item.id);assert(saved.generated_cover_path&&saved.custom_cover_path&&saved.official_cover_path&&saved.display_cover_type==='custom','Import keeps all variants and active custom cover');
+  await pywebview.api.poster_pack_fixture(true);$('#poster-rescan').click();await until(()=>$('#poster-confirm'),'Rescan preview');await idle();
+  assert(posterState.preview.matched===1,'Rescan finds the manually copied Steam poster');$('#poster-confirm').click();await idle();
+  assert((await callApi('get_item',other.id)).display_cover_type==='generated','Generated preference applies to a new automatic poster');await close();
+  await openDetail(item.id);await menu();$('[data-cover-type=generated]').click();await idle();assert(detailItem.display_cover_type==='generated','Switch to generated');
+  await menu();$('[data-cover-type=none]').click();await idle();assert(!detailItem.has_cover&&detailItem.generated_cover_path&&detailItem.custom_cover_path,'Placeholder keeps all stored variants');
+  await menu();$('[data-cover-type=custom]').click();await idle();await menu();$('#detail-cover-remove').click();await idle();
+  assert(!detailItem.custom_cover_path&&detailItem.display_cover_type==='generated'&&detailItem.official_cover_path,'Removing custom uses the configured default without deleting official/generated');
+  assert($('[data-cover-type=custom]').disabled,'The removed custom cover stays disabled');
+  await menu();const frame=$('.detail-cover-frame').getBoundingClientRect();
+  assert([...$('#detail-cover-menu').querySelectorAll('button:not(:disabled)')].every(b=>{const r=b.getBoundingClientRect();return r.top>=frame.top&&r.bottom<=frame.bottom;}),'Cover menu fits the small card');
+  await wait(250);await pywebview.api.journey_snapshot('poster-variants');$('[data-cover-type=generated]').click();await idle();await menu();$('#detail-cover-find').click();await idle();
+  assert(matchingState.preview&&$('#matching-apply').textContent==='Save official cover','Existing cover search clearly saves an official variant');$('#matching-apply').click();await idle();
+  saved=await callApi('get_item',item.id);assert(saved.generated_cover_path&&saved.official_cover_path,'Official search preserves the generated poster');
+  assert(saved.display_cover_type==='generated','Official search keeps an explicit generated choice');
+  assert(!window.feinlistErrors.length,'No unhandled JavaScript errors');return {ok:true,checks};
+ }catch(error){return {ok:false,error:error.stack,checks,errors:window.feinlistErrors,matchingError:$('#matching-error')?.textContent,importError:$('#import-error')?.textContent};}
+})()

@@ -1,0 +1,17 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="600" height="900" viewBox="0 0 600 900">
+    <defs>
+      <linearGradient id="bg" x2="0.7" y2="1"><stop stop-color="#683d3a"/><stop offset="1" stop-color="#242a30"/></linearGradient>
+      <radialGradient id="glow"><stop stop-color="#ffe4ad" stop-opacity=".8"/><stop offset="1" stop-color="#e9a568" stop-opacity="0"/></radialGradient>
+      <linearGradient id="gold" x2=".7" y2="1"><stop stop-color="#ffe6a1"/><stop offset=".5" stop-color="#b27d36"/><stop offset="1" stop-color="#4c3d25"/></linearGradient>
+      <linearGradient id="mist" x2="0" y2="1"><stop stop-color="#bed8cd" stop-opacity="0"/><stop offset="1" stop-color="#bed8cd" stop-opacity=".8"/></linearGradient>
+      <filter id="blur"><feGaussianBlur stdDeviation="18"/></filter>
+      <filter id="grain"><feTurbulence baseFrequency=".7" numOctaves="3" stitchTiles="stitch"/></filter>
+    </defs>
+    <rect width="100%" height="100%" fill="url(#bg)"/>
+    <circle cx="300" cy="340" r="240" fill="#b94c41" opacity=".5" filter="url(#blur)"/>
+      <path d="M65 200h470L300 600Z" fill="#a94f43"/><path d="M125 230h350L300 530Z" fill="#db8a6b"/><path d="M165 250h270L300 482Z" fill="#b44f43"/>
+      <path d="M0 0h100v900H0m500-900h100v900H500" fill="#2b2e30"/><path d="M0 655 300 590 600 655V900H0" fill="#292b30"/>
+      <path d="m280 643 8-85h24l14 85m-37-84 2-28h18l4 28" fill="#111c24"/><path d="m320 573 65-32" stroke="#111c24" stroke-width="12"/>
+      <text x="300" y="788" text-anchor="middle" fill="#e2d5c7" font-family="Segoe UI, sans-serif" font-size="63" font-weight="400" letter-spacing="1">CONTROL</text>
+    <rect width="100%" height="100%" opacity=".045" filter="url(#grain)"/>
+    </svg>

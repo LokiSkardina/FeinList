@@ -1,0 +1,7 @@
+(async()=>{
+  const $=s=>document.querySelector(s),checks=[],wait=()=>new Promise(r=>setTimeout(r,25)),assert=(v,s)=>{if(!v)throw Error(s);checks.push(s);};const until=async(fn,label)=>{for(let i=0;i<600;i++){if(fn())return;await wait();}throw Error('Timed out: '+label);};
+  try{
+    const toy=(await callApi('get_library')).items.find(i=>i.title==='История игрушек');await openDetail(toy.id);$('#detail-cover-toggle').click();$('#detail-cover-find').click();await until(()=>!matchingState.busy&&matchingState.preview,'Find cover');await $('#matching-cover').decode();assert(matchingState.preview.candidate.source_id==='tt0114709','Imported IMDb ID selects its matching cover');$('#matching-apply').click();await until(()=>!matchingState.busy&&!matchingDialog.open,'cover save');
+    const saved=await callApi('get_item',toy.id);assert(saved.has_cover&&saved.title===toy.title&&saved.description===toy.description,'Explicit cover save retains imported text');$('#detail-dialog').close();await new Promise(r=>setTimeout(r,120));settingsState.tab='transfer';await openSettings();await pywebview.api.journey_backup_target('collection-with-cover.zip');$('[data-export-library=zip]').click();await until(()=>!transferState.busy,'backup');assert($('#transfer-notice').textContent.includes('Covers: 1'),'Backup reports one local image');return {ok:true,checks,records:(await callApi('get_library')).total};
+  }catch(e){return {ok:false,checks,error:e.stack||String(e),ui:$('#matching-error')?.textContent};}
+})();

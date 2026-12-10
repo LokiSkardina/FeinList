@@ -1,0 +1,18 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="600" height="900" viewBox="0 0 600 900">
+    <defs>
+      <linearGradient id="bg" x2="0.7" y2="1"><stop stop-color="#49756d"/><stop offset="1" stop-color="#142b30"/></linearGradient>
+      <radialGradient id="glow"><stop stop-color="#ffe4ad" stop-opacity=".8"/><stop offset="1" stop-color="#e9a568" stop-opacity="0"/></radialGradient>
+      <linearGradient id="gold" x2=".7" y2="1"><stop stop-color="#ffe6a1"/><stop offset=".5" stop-color="#b27d36"/><stop offset="1" stop-color="#4c3d25"/></linearGradient>
+      <linearGradient id="mist" x2="0" y2="1"><stop stop-color="#bed8cd" stop-opacity="0"/><stop offset="1" stop-color="#bed8cd" stop-opacity=".8"/></linearGradient>
+      <filter id="blur"><feGaussianBlur stdDeviation="18"/></filter>
+      <filter id="grain"><feTurbulence baseFrequency=".7" numOctaves="3" stitchTiles="stitch"/></filter>
+    </defs>
+    <rect width="100%" height="100%" fill="url(#bg)"/>
+    <path d="M0 0 195 190v350L0 900Z" fill="#2d5551"/><path d="m600 0-195 190v350l195 360Z" fill="#406c65"/>
+      <path d="M195 190h210v350H195Z" fill="#173e3b"/><path d="M255 295h90v245h-90Z" fill="#0c2729"/>
+      <path d="M0 0 195 190h210L600 0" fill="#9cbbb0"/><path d="M0 900 195 540h210l195 360" fill="#1d3537"/>
+      <path d="M280 40h40v130h-40Z" fill="#d5e0c9"/><path d="M288 210h24v65h-24Z" fill="#d5e0c9"/>
+      <path d="m289 557 5-75h15l8 75Z" fill="#0b2024"/><circle cx="301" cy="474" r="10" fill="#0b2024"/>
+      <text x="300" y="762" text-anchor="middle" fill="#ece7df" font-family="Segoe UI, sans-serif" font-size="38" font-weight="400" letter-spacing="6">SEVERANCE</text><text x="300" y="811" text-anchor="middle" fill="#91afa6" font-family="Segoe UI, sans-serif" font-size="12" font-weight="400" letter-spacing="3">A WORK / LIFE BALANCE</text>
+    <rect width="100%" height="100%" opacity=".045" filter="url(#grain)"/>
+    </svg>

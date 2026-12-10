@@ -1,0 +1,18 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="600" height="900" viewBox="0 0 600 900">
+    <defs>
+      <linearGradient id="bg" x2="0.7" y2="1"><stop stop-color="#9caea1"/><stop offset="1" stop-color="#243d3c"/></linearGradient>
+      <radialGradient id="glow"><stop stop-color="#ffe4ad" stop-opacity=".8"/><stop offset="1" stop-color="#e9a568" stop-opacity="0"/></radialGradient>
+      <linearGradient id="gold" x2=".7" y2="1"><stop stop-color="#ffe6a1"/><stop offset=".5" stop-color="#b27d36"/><stop offset="1" stop-color="#4c3d25"/></linearGradient>
+      <linearGradient id="mist" x2="0" y2="1"><stop stop-color="#bed8cd" stop-opacity="0"/><stop offset="1" stop-color="#bed8cd" stop-opacity=".8"/></linearGradient>
+      <filter id="blur"><feGaussianBlur stdDeviation="18"/></filter>
+      <filter id="grain"><feTurbulence baseFrequency=".7" numOctaves="3" stitchTiles="stitch"/></filter>
+    </defs>
+    <rect width="100%" height="100%" fill="url(#bg)"/>
+    <path d="M0 370 180 180 270 340 390 140 600 420V900H0" fill="#65817d"/><path d="m180 180 90 160-65-34-48-34-60 45Zm210-40 150 240-98-68-40-87-52 37Z" fill="#a7b7a9"/>
+      <path d="M0 470 130 370 350 460 600 340V900H0" fill="#354e4b"/><path d="M0 530Q300 380 600 540V900H0" fill="#253c3b"/>
+      <path d="M280 900Q420 650 300 460Q410 690 470 900" fill="#819b92"/>
+      <path d="M310 340V0m18 330V0m65 155V0" stroke="#3e5857" stroke-width="2" opacity=".5"/>
+      <path d="m300 580 7-52h18l11 52m-28-52 2-21 14-1 3 21" stroke="#172c30" stroke-width="8" fill="#253136"/>
+      <text x="300" y="748" text-anchor="middle" fill="#ece7df" font-family="Segoe UI, sans-serif" font-size="43" font-weight="400" letter-spacing="11">DEATH</text><text x="300" y="808" text-anchor="middle" fill="#ece7df" font-family="Segoe UI, sans-serif" font-size="40" font-weight="400" letter-spacing="6">STRANDING</text>
+    <rect width="100%" height="100%" opacity=".045" filter="url(#grain)"/>
+    </svg>

@@ -1,0 +1,18 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="600" height="900" viewBox="0 0 600 900">
+    <defs>
+      <linearGradient id="bg" x2="0.7" y2="1"><stop stop-color="#263a53"/><stop offset="1" stop-color="#101b30"/></linearGradient>
+      <radialGradient id="glow"><stop stop-color="#ffe4ad" stop-opacity=".8"/><stop offset="1" stop-color="#e9a568" stop-opacity="0"/></radialGradient>
+      <linearGradient id="gold" x2=".7" y2="1"><stop stop-color="#ffe6a1"/><stop offset=".5" stop-color="#b27d36"/><stop offset="1" stop-color="#4c3d25"/></linearGradient>
+      <linearGradient id="mist" x2="0" y2="1"><stop stop-color="#bed8cd" stop-opacity="0"/><stop offset="1" stop-color="#bed8cd" stop-opacity=".8"/></linearGradient>
+      <filter id="blur"><feGaussianBlur stdDeviation="18"/></filter>
+      <filter id="grain"><feTurbulence baseFrequency=".7" numOctaves="3" stitchTiles="stitch"/></filter>
+    </defs>
+    <rect width="100%" height="100%" fill="url(#bg)"/>
+    <circle cx="300" cy="350" r="230" fill="#8ba7c4" opacity=".2" filter="url(#blur)"/>
+      <path d="M0 0h150L90 400l90 300L0 900m600-900H450l60 400-90 300 180 200" fill="#162132"/>
+      <path d="M0 500Q150 650 250 580M600 460Q450 590 370 530" fill="none" stroke="#4c6078" stroke-width="12"/>
+      <path d="m250 555 18-139h65l19 139Z" fill="#273448"/><path d="M265 414Q230 370 248 315L269 340l-5-60 35 49 36-50-6 64 22-29Q373 390 333 415Z" fill="#cdd8db"/>
+      <ellipse cx="282" cy="375" rx="9" ry="17" fill="#182538"/><ellipse cx="321" cy="375" rx="9" ry="17" fill="#182538"/><path d="m338 475 55 74" stroke="#99a6af" stroke-width="6"/>
+      <text x="300" y="741" text-anchor="middle" fill="#ece7df" font-family="Segoe UI, sans-serif" font-size="42" font-weight="400" letter-spacing="6">HOLLOW</text><text x="300" y="802" text-anchor="middle" fill="#ece7df" font-family="Segoe UI, sans-serif" font-size="46" font-weight="400" letter-spacing="8">KNIGHT</text>
+    <rect width="100%" height="100%" opacity=".045" filter="url(#grain)"/>
+    </svg>

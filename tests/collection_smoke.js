@@ -1,0 +1,140 @@
+(async()=>{
+  const checks=[],$=s=>document.querySelector(s),wait=(ms=25)=>new Promise(resolve=>setTimeout(resolve,ms));
+  const assert=(value,label)=>{if(!value)throw new Error(label);checks.push(label);};
+  async function until(test,label){const end=Date.now()+10000;while(Date.now()<end){if(test())return;await wait();}throw new Error("Timed out: "+label);}
+  const originalApi=callApi,before=(await callApi("get_library")).items;
+  let calls=[],created=[],keep=false;
+  callApi=async(method,...args)=>{calls.push(method);return originalApi(method,...args);};
+  const button=id=>$(`[data-item="${id}"]`);
+  function click(id,keys={}){button(id).dispatchEvent(new MouseEvent("click",{bubbles:true,cancelable:true,...keys}));}
+  function context(id,x=innerWidth-5,y=innerHeight-5){const event=new MouseEvent("contextmenu",{bubbles:true,cancelable:true,clientX:x,clientY:y});button(id).dispatchEvent(event);return event;}
+  function key(value,props={}){document.activeElement.dispatchEvent(new KeyboardEvent("keydown",{key:value,bubbles:true,cancelable:true,...props}));}
+  async function go(hash,query=""){
+    history.replaceState(null,"","#"+hash);await route();
+    appState.query=query;appState.status="all";appState.sort="title";await loadItems();
+    if($("#search"))$("#search").value=query;
+    if($("#sort"))$("#sort").value="title";
+    if($("#status-filter"))$("#status-filter").value="all";
+    window.scrollTo({top:0,behavior:"instant"});await wait(70);
+  }
+  async function status(value){$("[data-collection-action=status]").click();$(`[data-collection-action="set-status"][data-value="${value}"]`).click();await until(()=>!collectionState.busy,"bulk status");}
+  async function removeConfirmed(){$("#collection-confirm-delete").click();$("#collection-confirm-delete").click();await until(()=>!collectionState.busy&&!collectionDeleteDialog.open,"bulk deletion");}
+  try{
+    for(const dialog of document.querySelectorAll("dialog[open]"))dialog.close();await wait();
+    const fixtures=await pywebview.api.test_collection_fixture();created=[...fixtures.games,...fixtures.screen].map(item=>item.id);
+    const games=fixtures.games.map(item=>item.id),screen=fixtures.screen.map(item=>item.id);
+    await go("games","Collection game");
+    button(games[0]).focus();click(games[0]);await until(()=>$("#detail-dialog").open,"ordinary detail");
+    assert($("#detail-title").textContent==="Collection game 00","Ordinary left click still opens full details");
+    $("#detail-dialog").close();await wait();
+    const native=context(games[0]);
+    assert(native.defaultPrevented&&!collectionMenu.hidden,"Right click on a card opens the custom menu");
+    assert([...collectionMenu.querySelectorAll("button")].map(b=>b.dataset.collectionAction).join("|")==="status|edit|enrich|delete","Game menu contains status, edit, fill missing metadata and Delete last");
+    const rect=collectionMenu.getBoundingClientRect();
+    assert(rect.left>=0&&rect.top>=0&&rect.right<=innerWidth&&rect.bottom<=innerHeight,"The context menu stays inside the viewport near the lower right edge");
+    await pywebview.api.test_capture("collection-menu");
+    document.body.dispatchEvent(new PointerEvent("pointerdown",{bubbles:true}));
+    assert(collectionMenu.hidden,"A pointer click outside closes the card menu");
+    const nativeElsewhere=new MouseEvent("contextmenu",{bubbles:true,cancelable:true});$("#result-count").dispatchEvent(nativeElsewhere);
+    assert(!nativeElsewhere.defaultPrevented,"Standard context menus remain available outside cards and the logo");
+    context(games[0]);$("[data-collection-action=edit]").click();await until(()=>$("#add-dialog").open&&!collectionState.busy,"context editor");
+    assert(editingId===games[0]&&$("#add-name").value==="Collection game 00"&&!$("#detail-dialog").open,"Context Edit uses the existing editor without opening a details dialog first");
+    $("#add-dialog").close();await wait();
+    button(games[0]).focus();key("F10",{shiftKey:true});
+    assert(!collectionMenu.hidden&&document.activeElement.dataset.collectionAction==="status","Shift F10 opens and focuses the custom menu");
+    key("ArrowDown");assert(document.activeElement.dataset.collectionAction==="edit","Menu items support arrow-key focus");
+    key("ArrowUp");key("ArrowRight");
+    assert(collectionMenu.querySelectorAll('[role="menuitemradio"]').length===6,"Game status submenu provides all six status choices with accessible checked state");
+    key("ArrowLeft");key("Escape");
+    assert(collectionMenu.hidden&&!collectionState.selected.size&&document.activeElement===button(games[0]),"Escape closes the menu, clears selection and restores focus");
+    click(games[0],{ctrlKey:true});click(games[1],{ctrlKey:true});
+    assert(collectionState.selected.size===2&&!$("#detail-dialog").open,"Ctrl click selects multiple cards without opening details");
+    assert(!$("#result-count").hidden&&!$("#collection-selection-count").hidden&&$("#collection-selection-count").textContent.startsWith("2 selected"),"Search and selection counts appear together");
+    click(games[0],{ctrlKey:true});assert(collectionState.selected.size===1&&!collectionState.selected.has(games[0]),"Ctrl click toggles an already selected card off");
+    key("Escape");assert(!collectionState.selected.size,"Escape clears an active selection");
+    const size=button(games[0]).querySelector(".cover").getBoundingClientRect();
+    click(games[0],{ctrlKey:true});click(games[4],{shiftKey:true});
+    assert(collectionState.selected.size===5&&games.slice(0,5).every(id=>collectionState.selected.has(id)),"Shift click selects an inclusive range in the current sort order");
+    const afterSize=button(games[0]).querySelector(".cover").getBoundingClientRect();
+    assert(size.width===afterSize.width&&size.height===afterSize.height&&getComputedStyle(button(games[0]).querySelector(".cover")).outlineStyle==="solid","Selection is visible without changing poster dimensions");
+    await pywebview.api.test_capture("collection-selection");
+    context(games[2]);
+    assert(collectionState.menu.snapshot.items.length===5&&$('[data-collection-action="edit"]').disabled,"Right click on a selected card targets the whole group and disables multi-item Edit");
+    closeCollectionMenu();context(games[9]);
+    assert(collectionState.menu.snapshot.items.length===1&&collectionState.selected.size===1&&collectionState.selected.has(games[9]),"Right click on an unselected card replaces the old group safely");
+    key("Escape");button(games[0]).focus();key(" ",{ctrlKey:true});button(games[2]).focus();key(" ",{shiftKey:true});
+    assert(collectionState.selected.size===3,"Ctrl Space and Shift Space offer keyboard selection and ranges");
+    key("Escape");click(games[0],{ctrlKey:true});click(games[11],{shiftKey:true});context(games[5]);calls=[];
+    const unchangedButton=button(games[0]);await status("played");
+    assert(calls.filter(method=>method==="change_collection").length===1&&!calls.includes("get_item")&&!calls.includes("get_library"),"Twelve statuses change with one batch request and no per-card fetches");
+    assert(button(games[0])===unchangedButton&&appState.items.every(item=>item.status==="played")&&!collectionState.selected.size,"Status updates patch existing card DOM and clear the completed selection");
+    assert($("#result-count").textContent==="12 games","Bulk status preserves the correct collection counter");
+    const sectionTotal=$("#collection-total [aria-hidden]").textContent;
+    $("#status-filter").value="played";$("#status-filter").dispatchEvent(new Event("change",{bubbles:true}));await until(()=>!appState.pending,"status filter");
+    click(games[0],{ctrlKey:true});click(games[1],{ctrlKey:true});context(games[0]);await status("paused");
+    assert(appState.total===10&&!button(games[0])&&!button(games[1])&&$("#result-count").textContent==="10 games","Bulk status removes records leaving the active filter and updates its counter");
+    assert($("#collection-total [aria-hidden]").textContent===sectionTotal,"Bulk status leaves the section total unchanged");
+    assert(document.activeElement.matches(".card-button")&&!collectionState.selected.size,"Focus moves to a remaining card after filtered bulk changes");
+    await go("games","Collection game");click(games[2],{ctrlKey:true});click(games[3],{ctrlKey:true});context(games[2]);
+    await originalApi("set_status",games[2],"dropped");await status("completed");
+    const stale=await originalApi("get_library",{category:"game",query:"Collection game"});
+    assert(stale.items.find(i=>i.id===games[2]).status==="dropped"&&stale.items.find(i=>i.id===games[3]).status==="played","A stale backend revision rejects the entire status group without partial changes");
+    click(games[3],{ctrlKey:true});context(games[3]);$("[data-collection-action=delete]").click();
+    await originalApi("update_item",games[3],{description:"Changed while confirmation was open"});await removeConfirmed();
+    assert((await originalApi("get_library",{category:"game",query:"Collection game"})).total===12&&!collectionState.selected.size,"A record changed during deletion confirmation is preserved and the stale selection is refreshed");
+    click(games[1],{ctrlKey:true});click(games[10],{shiftKey:true});context(games[5]);$("[data-collection-action=delete]").click();
+    assert(collectionDeleteDialog.open&&$("#collection-delete-title").textContent==="Delete 10 selected items?","Group deletion requires a separate confirmation showing the exact count");
+    assert((await originalApi("get_library",{category:"game",query:"Collection game"})).total===12,"Choosing Delete alone does not remove records");
+    await wait(220);await pywebview.api.test_capture("collection-delete");
+    $('[data-close="collection-delete-dialog"]').click();await wait();
+    assert((await originalApi("get_library",{category:"game",query:"Collection game"})).total===12,"Cancel keeps all selected records");
+    context(games[5]);$("[data-collection-action=delete]").click();calls=[];await removeConfirmed();
+    assert(calls.filter(method=>method==="delete_collection").length===1&&appState.total===2,"Confirmed deletion uses one atomic request and duplicate clicks are ignored");
+    assert(appState.items.some(item=>item.id===games[0])&&appState.items.some(item=>item.id===games[11]),"Only the ten explicitly selected games were removed");
+    await go("screen/films","Collection screen");click(screen[0],{ctrlKey:true});click(screen[9],{shiftKey:true});context(screen[5]);
+    $("[data-collection-action=status]").click();
+    assert(!$('[data-collection-action="set-status"][data-value="played"]'),"Screen groups never offer Played");
+    $("[data-collection-action=back]").click();$("[data-collection-action=category]").click();
+    assert(collectionMenu.querySelectorAll('[data-collection-action="set-category"]').length===4&&!$('[data-collection-action="set-category"][data-value="game"]'),"Category menu offers only four Screen destinations");
+    calls=[];$('[data-collection-action="set-category"][data-value="series"]').click();await until(()=>!collectionState.busy,"bulk category");
+    assert(calls.filter(method=>method==="change_collection").length===1&&appState.total===0&&!collectionState.selected.size,"Ten category changes use one write request and disappear from Movies");
+    assert(!$("[data-empty-add]")&&$("#reset-filters"),"A search with no matches keeps Reset rather than pretending the category is empty");
+    const moved=await originalApi("get_library",{category:"series",query:"Collection screen"});
+    assert(moved.total===10&&moved.items.every(item=>item.description==="Fixture screen notes"&&item.source_id.startsWith("movie:")&&item.status===null),"Category changes preserve descriptions, source identifiers and statuses");
+    await go("screen/series","Collection screen");click(screen[0],{ctrlKey:true});context(screen[0]);const oldSnapshot=collectionState.menu.snapshot;
+    calls=[];$("#sort").value="newest";$("#sort").dispatchEvent(new Event("change",{bubbles:true}));
+    assert(!collectionState.selected.size&&collectionMenu.hidden,"Changing sort immediately clears the old selection and context menu");
+    await changeCollection(oldSnapshot,{status:"dropped"});await until(()=>!appState.pending,"sorted list");
+    assert(!calls.includes("change_collection"),"An obsolete menu snapshot cannot write after sorting");
+    click(screen[0],{ctrlKey:true});$("#search").value="Collection screen 00";$("#search").dispatchEvent(new Event("input",{bubbles:true}));
+    assert(!collectionState.selected.size&&appState.pending,"Typing a search clears selection before the debounced request completes");
+    click(screen[0],{ctrlKey:true});assert(!collectionState.selected.size,"Pending old cards cannot be added to a stale selection");
+    await until(()=>!appState.pending,"search result");assert(appState.items.length===1,"Search updates the selection scope");
+    click(screen[0],{ctrlKey:true});await go("games","Collection game");assert(!collectionState.selected.size,"Changing category discards the old selection");
+    await go("screen/series","Collection screen");click(screen[0],{ctrlKey:true});click(screen[9],{shiftKey:true});context(screen[4]);await status("completed");
+    assert(appState.items.every(item=>item.status==="completed"),"Screen bulk status works after a category move and searches");
+    for(const id of screen.slice(1))click(id,{ctrlKey:true});context(screen[4]);$("[data-collection-action=delete]").click();await removeConfirmed();
+    const homeGame=await originalApi("add_item",{title:"Context mixed game",category:"game"});
+    const homeScreen=await originalApi("add_item",{title:"Context mixed screen "+"W".repeat(450),category:"movie"});created.push(homeGame.id,homeScreen.id);
+    await go("home");click(homeGame.id,{ctrlKey:true});click(homeScreen.id,{ctrlKey:true});context(homeGame.id);
+    assert(!$('[data-collection-action="category"]'),"Mixed Home groups do not offer a Screen category move");
+    $("[data-collection-action=status]").click();assert(!$('[data-collection-action="set-status"][data-value="played"]'),"Mixed Home groups do not offer Played");
+    $("[data-collection-action=back]").click();$("[data-collection-action=delete]").click();
+    await pywebview.api.test_resize(980,720);await wait(240);
+    assert(collectionDeleteDialog.scrollWidth<=collectionDeleteDialog.clientWidth,"Long titles wrap in the deletion confirmation at minimum window width");
+    collectionDeleteDialog.scrollTop=collectionDeleteDialog.scrollHeight;
+    const confirmRect=$("#collection-confirm-delete").getBoundingClientRect(),dialogRect=collectionDeleteDialog.getBoundingClientRect();
+    assert(confirmRect.top>=dialogRect.top&&confirmRect.bottom<=dialogRect.bottom,"Delete confirmation remains reachable by scrolling long content");
+    await removeConfirmed();await pywebview.api.test_resize(1360,940);await wait(100);
+    const final=(await originalApi("get_library")).items;
+    assert(before.every(item=>JSON.stringify(final.find(row=>row.id===item.id))===JSON.stringify(item)),"All pre-existing isolated library records remain exactly unchanged");
+    assert(final.filter(item=>created.includes(item.id)).length===3,"Only the three intended persistence fixtures remain");
+    assert(window.feinlistErrors.length===0,"Context menus, selection and bulk actions have no unhandled JavaScript errors");
+    keep=true;return {ok:true,checks,restart_expected:final};
+  }catch(error){return {ok:false,checks,error:String(error),stack:error.stack,js_errors:window.feinlistErrors,selection:[...collectionState.selected],ui_error:$("#collection-delete-error")?.textContent};}
+  finally{
+    callApi=originalApi;closeCollectionMenu();clearCollectionSelection();
+    for(const dialog of document.querySelectorAll("dialog[open]"))dialog.close();
+    if(!keep)for(const id of created)await originalApi("delete_item",id,true).catch(()=>{});
+  }
+})();

@@ -1,0 +1,77 @@
+(async()=>{
+  const checks=[],$=s=>document.querySelector(s),wait=(ms=25)=>new Promise(resolve=>setTimeout(resolve,ms));
+  const assert=(value,label)=>{if(!value)throw new Error(label);checks.push(label);};
+  async function until(test,label){const end=Date.now()+20000;while(Date.now()<end){if(test())return;await wait();}throw new Error('Timed out: '+label);}
+  const originalApi=callApi,before=(await callApi('get_library')).items;
+  let fixture=null,calls=[],keep=false;
+  callApi=async(method,...args)=>{calls.push(method);return originalApi(method,...args);};
+  try{
+    for(const dialog of document.querySelectorAll('dialog[open]'))dialog.close();await wait();
+    fixture=await pywebview.api.test_enrichment_fixture();
+    const ids=fixture.games.map(item=>item.id);
+    await openSettings();settingsState.tab='transfer';renderSettings();
+    $('[data-enrich-scope="game"]').click();await until(()=>matchingDialog.open&&!matchingState.busy,'Existing games enrichment');
+    assert(matchingState.enrichment&&matchingState.filters.category==='game','Existing games can be enriched without importing again');
+    assert(await pywebview.api.test_catalog_call_count()===0,'Opening enrichment stays offline');
+    matchingState.selection=new Set(ids);renderMatchingSelection();
+    $('#matching-create').click();await until(()=>matchingState.batch&&!matchingState.busy,'Local check');
+    assert(matchingState.batch.requestable===8&&matchingState.batch.sources.steam===8,'Check shows the available source and number of requestable games');
+    assert(matchingState.batch.missing_fields.cover===8&&matchingState.batch.missing_fields.description===8,'Check shows missing posters and descriptions');
+    assert(matchingDialog.querySelectorAll('.selected-works span').length<=6,'Selection summary shows a bounded title sample');
+    assert(await pywebview.api.test_catalog_call_count()===0,'Checking the selection makes no requests');
+    await pywebview.api.test_resize(980,720);await wait(140);
+    assert(matchingDialog.scrollWidth<=matchingDialog.clientWidth,'Enrichment check fits the narrow window');
+    await pywebview.api.test_capture('enrichment-check');
+    matchingState.limit=5;renderMatchingBatch();
+    assert(!$('#matching-confirm-run')&&await pywebview.api.test_catalog_call_count()===0,'The checked selection stays offline until the explicit Fill action');
+    $('#matching-start').click();await until(()=>!matchingState.busy&&!matchingState.running,'First five games enriched');
+    assert(matchingState.batch.counts.ready===4&&matchingState.batch.counts.review===1&&matchingState.batch.counts.pending===3,'Five-work search stages safe results and separates uncertain text for review');
+    assert(!(await callApi('get_item',ids[0])).has_cover,'Search does not apply information before confirmation');
+    $('#enrichment-apply').click();await until(()=>!matchingState.busy,'Apply first results');
+    const saved=await callApi('get_item',ids[0]);
+    assert(saved.has_cover&&saved.release_year===2011&&saved.description&&saved.title===fixture.games[0].title,'Automatic enrichment fills a card while retaining its saved title');
+    const withoutDescription=await callApi('get_item',ids[1]),withoutPoster=await callApi('get_item',ids[2]);
+    assert(withoutDescription.has_cover&&!withoutDescription.description,'A poster is saved even when description is missing');
+    assert(!withoutPoster.has_cover&&withoutPoster.description,'Description is saved even when a poster is missing');
+    assert(fixture.games.every(item=>item.status==='paused'),'Fixture statuses are meaningful before preservation check');
+    $('#matching-stop')?.click();await wait(80);
+    const count=await pywebview.api.test_catalog_call_count(),jobId=matchingState.batch.id;
+    matchingDialog.close();await wait(80);await openEnrichment();await until(()=>!matchingState.busy,'Reopen saved queue');
+    $(`[data-matching-job="${jobId}"]`).click();await until(()=>matchingState.batch?.id===jobId&&!matchingState.busy,'Resume saved batch');
+    assert(matchingState.enrichment&&await pywebview.api.test_catalog_call_count()===count,'Saved enrichment opens without repeating completed requests');
+    $('#enrichment-search-step').click();$('#matching-start').click();await until(()=>!matchingState.busy&&!matchingState.running,'All remaining games');$('#enrichment-apply').click();await until(()=>!matchingState.busy,'Apply remaining games');
+    assert(matchingState.batch.counts.pending===0&&matchingState.batch.counts.enriched===7,'All remaining works can finish after one explicit confirmation');
+    assert(calls.filter(name=>name==='get_library').length<12,'The full collection is not reloaded after every work');
+    await pywebview.api.test_capture('enrichment-results');
+    $('[data-match-preview="3"]').click();await until(()=>matchingState.preview&&!matchingState.busy,'Review uncertain language');
+    assert(matchingState.preview.current.has_cover&&!$('[data-match-field="title"]').checked,'Existing preview opens partially enriched work with its title unselected');
+    assert(matchingDialog.scrollWidth<=matchingDialog.clientWidth,'Manual review keeps the existing narrow layout');
+    await pywebview.api.test_capture('enrichment-review');
+    $('#matching-back').click();matchingDialog.close();await wait();
+    renderDetail(await callApi('get_item',ids[0]));
+    assert($('#detail-title').textContent===fixture.games[0].title&&$('.detail-description').textContent===saved.description,'Reopening details shows the saved enriched metadata');
+    $('#detail-dialog').close();await wait();
+    await openEnrichment([fixture.screen.id]);$('#matching-create').click();await until(()=>matchingState.batch&&!matchingState.busy,'Missing Screen keys');
+    assert(matchingState.batch.counts.not_configured===1&&matchingState.batch.rows[0].message.includes('not configured'),'Missing Screen keys are explained without a network failure');
+    assert($('#matching-start').disabled,'A batch without usable sources cannot start requests');
+    matchingDialog.close();await wait();
+    const pending=[];
+    for(let index=0;index<2;index++)pending.push(await callApi('add_item',{category:'game',title:'Enrichment pending '+index,source_provider:'steam',source_id:String(996200+index),status:'paused'}));
+    const unfinished=await callApi('create_enrichment_job',pending.map(item=>item.id),true);
+    assert(unfinished.counts.pending===2,'An unfinished checked batch is retained for the next app process');
+    const after=(await callApi('get_library')).items,created=new Set([...ids,fixture.screen.id,...pending.map(item=>item.id)]);
+    assert(after.filter(item=>created.has(item.id)&&item.category==='game').every(item=>item.status==='paused'),'Enrichment preserves every game status');
+    assert(JSON.stringify(after.filter(item=>!created.has(item.id)))===JSON.stringify(before),'All pre-existing isolated library records remain byte equivalent');
+    assert(window.feinlistErrors.length===0,'Unified enrichment has no unhandled JavaScript errors');
+    keep=true;return {ok:true,checks,restart_expected:after,enrichment_job:jobId};
+  }catch(error){return {ok:false,checks,error:String(error),ui_error:$('#matching-error')?.textContent,js_errors:window.feinlistErrors};}
+  finally{
+    callApi=originalApi;
+    if(matchingDialog.open)matchingDialog.close();
+    if($('#settings-dialog').open)$('#settings-dialog').close();
+    if($('#detail-dialog').open)$('#detail-dialog').close();
+    if(fixture&&!keep)for(const item of [...fixture.games,fixture.screen])await callApi('delete_item',item.id,true);
+    await pywebview.api.test_enrichment_fixture(true);
+    await pywebview.api.test_resize(1360,940);await loadItems();
+  }
+})();

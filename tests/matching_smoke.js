@@ -1,0 +1,92 @@
+(async()=>{
+  const checks=[],$=selector=>document.querySelector(selector),wait=(ms=30)=>new Promise(resolve=>setTimeout(resolve,ms));
+  const assert=(value,label)=>{if(!value)throw new Error(label);checks.push(label);};
+  async function until(test,label){const end=Date.now()+10000;while(Date.now()<end){if(test())return;await wait();}throw new Error("Timed out: "+label);}
+  const originalApi=callApi,before=(await callApi("get_library")).items;
+  let ids=[],release=null,held=false;
+  try{
+    await pywebview.api.test_matching_fixture();
+    await openSettings();settingsState.tab="transfer";renderSettings();
+    await pywebview.api.test_transfer_select("matching-sample.csv");await prepareImport("csv");
+    assert(transferState.preview.total===28,"28 diverse source works preview offline");
+    assert(await pywebview.api.test_catalog_call_count()===0,"CSV parsing and preview make no catalog requests");
+    const selected=transferState.preview.counts.selected;
+    await confirmImport();ids=transferState.importedIds;
+    assert(ids.length===selected&&selected>=26&&$("#enrich-imported"),"CSV import offers metadata matching for exactly the imported works, skipping existing duplicates");
+    $("#transfer-dialog").close();await wait(100);await openMatching(ids);await until(()=>matchingDialog.open&&!matchingState.busy,"matching selection");
+    assert(matchingState.selection.size===selected&&!$("#matching-create").disabled,"Imported works are preselected without requesting metadata");
+    $("#matching-provider").value="tmdb";$("#matching-provider").dispatchEvent(new Event("change",{bubbles:true}));
+    $("#matching-select-all").click();
+    assert($("#matching-provider").value==="tmdb","Changing selection preserves the explicitly chosen source");
+    matchingState.selection=new Set(ids);matchingState.provider="auto";renderMatchingSelection();
+    await pywebview.api.test_capture("matching-selection");
+    assert(await pywebview.api.test_catalog_call_count()===0,"Opening matching and choosing works is offline");
+    $("#matching-create").click();await until(()=>matchingState.batch&&!matchingState.busy,"batch created");
+    assert(matchingState.batch.counts.pending===selected,"Creating a saved batch does not process it");
+    assert(!$("#matching-confirm-run")&&await pywebview.api.test_catalog_call_count()===0,"Search starts only from its explicit button without a duplicate confirmation");
+    callApi=async(method,...args)=>{
+      const value=await originalApi(method,...args);
+      if(method==="next_matching_work"&&!held){held=true;await new Promise(resolve=>{release=resolve;});}
+      return value;
+    };
+    $("#matching-start").click();await until(()=>held&&release,"first search held");
+    $("#matching-stop").click();release();release=null;
+    await until(()=>!matchingState.running&&!matchingState.busy,"stopped");
+    callApi=originalApi;
+    assert(matchingState.batch.counts.review===1&&matchingState.batch.counts.pending===selected-1,"Stop finishes the current work and preserves the unprocessed queue");
+    await pywebview.api.test_capture("matching-batch");
+    const job=matchingState.batch.id,count=await pywebview.api.test_catalog_call_count();
+    matchingDialog.close();await wait();await openMatching(ids);
+    const resume=matchingDialog.querySelector('[data-matching-job="'+job+'"]');assert(resume,"Paused batch is available after reopening");
+    resume.click();await until(()=>matchingState.batch?.id===job&&!matchingState.busy,"saved batch reopened");
+    assert(await pywebview.api.test_catalog_call_count()===count,"Reopening a batch does not repeat successful searches");
+    const preview=matchingDialog.querySelector("[data-match-preview]");
+    preview.click();await until(()=>matchingState.preview&&!matchingState.busy,"candidate preview");
+    assert(matchingState.preview.candidate.title==="Toy Story"&&$("#matching-apply"),"Candidate preview shows the catalog title before any write");
+    const titleChoice=matchingDialog.querySelector('[data-match-field="title"]');
+    assert(!titleChoice.checked&&!matchingState.preview.title_confirmed,"An OMDb title requires explicit confirmation even when Language lists English");
+    titleChoice.click();
+    const descriptionChoice=matchingDialog.querySelector('[data-match-field="description"]');
+    assert(!descriptionChoice.checked,"An untagged catalog plot requires explicit English confirmation");
+    descriptionChoice.click();
+    assert((await callApi("get_item",ids[0])).title==="История игрушек","Preview preserves the imported title until Apply");
+    await pywebview.api.test_capture("matching-preview");
+    await pywebview.api.test_resize(980,720);await wait(180);
+    const rect=matchingDialog.getBoundingClientRect();
+    assert(matchingDialog.scrollWidth<=matchingDialog.clientWidth&&rect.left>=0&&rect.right<=innerWidth&&rect.top>=0&&rect.bottom<=innerHeight,"Matching preview fits the small window without horizontal overflow");
+    await pywebview.api.test_capture("matching-narrow");await pywebview.api.test_resize(1360,940);await wait(180);
+    matchingDialog.scrollTop=matchingDialog.scrollHeight;await wait();
+    const applyRect=$("#matching-apply").getBoundingClientRect(),dialogRect=matchingDialog.getBoundingClientRect();
+    assert(applyRect.top>=dialogRect.top&&applyRect.bottom<=dialogRect.bottom,"Apply remains reachable by scrolling the metadata preview");
+    matchingDialog.scrollTop=0;
+    assert($("#matching-cover-preview").hidden,"A loaded cover does not show a redundant preview button");
+    await $("#matching-cover").decode();
+    assert($("#matching-cover").naturalWidth===48,"Cover preview decodes a fixture through the existing catalog image adapter");
+    $("#matching-apply").click();await until(()=>!matchingState.preview&&!matchingState.busy,"metadata applied");
+    const saved=await callApi("get_item",ids[0]);
+    assert(saved.title==="Toy Story"&&saved.source_provider==="omdb"&&saved.status===null&&saved.category==="cartoon","Confirmed match updates metadata and preserves status and category");
+    assert(saved.description.startsWith("English description"),"Explicitly confirmed English plot is saved");
+    assert((await callApi("get_library",{query:"История игрушек"})).items.some(item=>item.id===saved.id),"Local search retains the original imported title after enrichment");
+    const prior=await callApi("matching_provenance",saved.id);
+    assert(prior[0].title==="История игрушек"&&prior[0].source_provider==="kinopoisk_csv","Original titles and CSV source identity remain available");
+    matchingDialog.close();await wait();$("#settings-dialog").close();await wait();
+    await pywebview.api.test_transfer_select("matching-sample.csv");await prepareImport("csv");
+    assert(transferState.preview.counts.duplicates===selected&&transferState.preview.counts.selected===0,"Reimport skips all original CSV identities after a title and source change");
+    $("#transfer-dialog").close();await wait();
+    for(const id of ids)await callApi("delete_item",id,true);
+    ids=[];await loadItems();
+    history.replaceState(null,"","#home");await route();await wait(300);await pywebview.api.test_capture("home-en");
+    assert(JSON.stringify((await callApi("get_library")).items)===JSON.stringify(before),"Matching UI preserves all pre-existing isolated records");
+    assert(window.feinlistErrors.length===0,"Matching UI has no unhandled JavaScript errors");
+    return {ok:true,checks,restart_expected:(await callApi("get_library")).items};
+  }catch(error){return {ok:false,checks,error:String(error),ui_error:$("#matching-error")?.textContent,js_errors:window.feinlistErrors};}
+  finally{
+    if(release)release();
+    callApi=originalApi;
+    if(matchingDialog.open)matchingDialog.close();
+    if($("#transfer-dialog").open)$("#transfer-dialog").close();
+    if($("#settings-dialog").open)$("#settings-dialog").close();
+    for(const id of ids)await callApi("delete_item",id,true);
+    await pywebview.api.test_matching_restore_transport();
+  }
+})();

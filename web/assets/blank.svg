@@ -1,0 +1,13 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="600" height="900" viewBox="0 0 600 900">
+    <defs>
+      <linearGradient id="bg" x2="0.7" y2="1"><stop stop-color="#3b4140"/><stop offset="1" stop-color="#242a30"/></linearGradient>
+      <radialGradient id="glow"><stop stop-color="#ffe4ad" stop-opacity=".8"/><stop offset="1" stop-color="#e9a568" stop-opacity="0"/></radialGradient>
+      <linearGradient id="gold" x2=".7" y2="1"><stop stop-color="#ffe6a1"/><stop offset=".5" stop-color="#b27d36"/><stop offset="1" stop-color="#4c3d25"/></linearGradient>
+      <linearGradient id="mist" x2="0" y2="1"><stop stop-color="#bed8cd" stop-opacity="0"/><stop offset="1" stop-color="#bed8cd" stop-opacity=".8"/></linearGradient>
+      <filter id="blur"><feGaussianBlur stdDeviation="18"/></filter>
+      <filter id="grain"><feTurbulence baseFrequency=".7" numOctaves="3" stitchTiles="stitch"/></filter>
+    </defs>
+    <rect width="100%" height="100%" fill="url(#bg)"/>
+    <circle cx="300" cy="360" r="185" stroke="#74736b" stroke-width="1" fill="none"/><circle cx="300" cy="360" r="140" stroke="#5b5f5c" stroke-width="1" fill="none"/><path d="M270 300h78v19h-55v35h42v19h-42v53h-23Z" fill="#b3a48b"/><text x="300" y="753" text-anchor="middle" fill="#9a958b" font-family="Segoe UI, sans-serif" font-size="19" font-weight="400" letter-spacing="4">YOUR NEXT STORY</text>
+    <rect width="100%" height="100%" opacity=".045" filter="url(#grain)"/>
+    </svg>

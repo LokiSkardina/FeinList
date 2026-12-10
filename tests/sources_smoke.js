@@ -1,0 +1,81 @@
+(async()=>{
+  const checks=[],$=s=>document.querySelector(s),wait=(ms=30)=>new Promise(resolve=>setTimeout(resolve,ms));
+  const assert=(value,label)=>{if(!value)throw new Error(label);checks.push(label);};
+  function fill(field,value){field.value=value;field.dispatchEvent(new Event('input',{bubbles:true}));}
+  async function until(test,label){const end=Date.now()+8000;while(Date.now()<end){if(test())return;await wait();}throw new Error('Timed out: '+label);}
+  const before=(await callApi('get_library')).items,items=[];let fixture=false;
+  try{
+    await pywebview.api.test_sources_fixture();fixture=true;
+    settingsState.tab='sources';settingsState.adding=null;await openSettings();
+    const calls=await pywebview.api.test_catalog_call_count();
+    assert(document.querySelectorAll('.settings-source').length===3&&$('[data-provider=tvmaze]'),'TVmaze and the two Steam services are available without setup');
+    assert(!$('[data-provider=tvmaze] input')&&!$('#settings-content').textContent.includes('AniList'),'Built-in TVmaze has no key input and disabled AniList is not a connection');
+    $('#source-add').click();
+    assert(document.querySelectorAll('[data-source-add]').length===3&&!$('[data-source-add=tvmaze]'),'Add source lists only the three supported optional metadata catalogs');
+    $('[data-source-add=tmdb]').click();
+    assert($('label[for=key-tmdb]').textContent.includes('Bearer')&&$('#key-tmdb').type==='password'&&!$('#key-tmdb').value,'The registry supplies TMDB’s actual token field without showing its value');
+    $('#source-add-cancel').click();
+    assert(await pywebview.api.test_catalog_call_count()===calls,'Opening Sources and Add source makes no API calls');
+    await pywebview.api.test_source_credentials_fixture();
+    $('#settings-dialog').close();await wait();await openSettings();
+    $('#source-add').click();$('[data-source-add=fixture_auth]').click();
+    assert($('label[for=key-fixture_auth]').textContent==='Client ID'&&$('#key-fixture_auth-1').type==='password','A registered source can supply multiple specific credential fields without changing Settings');
+    fill($('#key-fixture_auth'),'fixture-client');fill($('#key-fixture_auth-1'),'fixture-secret');
+    $('[data-key-form=fixture_auth]').requestSubmit();await until(()=>settingsState.sources.fixture_auth.saved&&!settingsState.busy,'save multiple credentials');
+    assert(settingsState.sources.fixture_auth.saved&&!$('#key-fixture_auth').value&&!$('#key-fixture_auth-1').value,'Saving multiple credentials clears both inputs and exposes only connection state');
+    $('[data-provider=fixture_auth]').open=true;$('[data-key-remove=fixture_auth]').click();await until(()=>!settingsState.sources.fixture_auth.saved&&!settingsState.busy,'disconnect multiple credentials');
+    assert(!settingsState.sources.fixture_auth.saved&&!$('[data-provider=fixture_auth]'),'Disconnect removes all local fields for a source with multiple credentials');
+    await pywebview.api.test_source_credentials_fixture(true);
+    $('#settings-dialog').close();await wait();await openSettings();
+    $('#source-add').click();$('[data-source-add=tmdb]').click();
+    const tokenField=$('#key-tmdb');
+    fill(tokenField,'   ');
+    $('[data-key-form=tmdb]').requestSubmit();await until(()=>settingsState.results.tmdb?.message.includes('Enter valid source credentials')&&!settingsState.busy,'invalid TMDB token');
+    assert($('#key-tmdb')===tokenField&&tokenField.value==='   '&&$('[data-provider=tmdb] .settings-source-result').textContent.includes('Enter valid source credentials'),'A failed save keeps the credential form and shows the error');
+    fill(tokenField,'fixture-unsaved-token');
+    $('[data-provider=tvmaze]').open=true;$('[data-key-check=tvmaze]').click();await until(()=>settingsState.sources.tvmaze.verified&&!settingsState.busy,'TVmaze availability');
+    assert(settingsState.sources.tvmaze.verified&&await pywebview.api.test_catalog_call_count()===calls+1,'Test availability checks TVmaze once and records the session result');
+    assert($('#key-tmdb')===tokenField&&tokenField.value==='fixture-unsaved-token','Testing a built-in source preserves an open credential draft');
+    $('#source-add-cancel').click();
+    $('[data-settings-tab=about]').click();$('.settings-credits>summary').click();
+    assert($('.settings-credits').textContent.includes('CC BY-SA 4.0')&&$('[data-source-provider=tvmaze-license]'),'Catalog credits include TVmaze attribution and its license');
+    $('#settings-dialog').close();await wait();
+    assert(metadataSources('series','search').some(source=>source.provider==='tvmaze')&&!metadataSources('movie','search').some(source=>source.provider==='tvmaze'),'Search offers TVmaze for television and excludes feature films');
+    const item=await callApi('add_item',{title:'Fixture Show',category:'series',release_year:2000,status:'paused'});items.push(item);
+    await openDetail(item.id);await openMatching([item.id]);
+    assert(matchingState.batch.counts.review===1&&document.querySelectorAll('.single-candidate').length===2,'Keyless single search uses the existing candidate view for ambiguous TVmaze editions');
+    assert((await callApi('get_item',item.id)).source_provider===null,'Searching TVmaze does not silently link or save a match');
+    $('[data-match-preview][data-candidate="0"]').click();await until(()=>!matchingState.busy&&matchingState.preview,'TVmaze details');
+    assert(matchingState.preview.candidate.release_year===2000&&!$('[data-match-field=description]').checked,'Preview identifies the edition and asks for English-text confirmation');
+    $('[data-match-field=description]').checked=true;$('#matching-apply').click();await until(()=>!matchingState.busy&&!matchingDialog.open,'save TVmaze candidate');
+    const saved=await callApi('get_item',item.id);
+    assert(saved.source_provider==='tvmaze'&&saved.description&&saved.has_cover&&saved.title===item.title&&saved.status===item.status,'Confirmed TVmaze metadata uses local covers and preserves the saved title and status');
+    assert($('.detail-source [data-source-provider=tvmaze]'),'Saved details link back to TVmaze');
+    const priorDescription=saved.description;
+    $('#detail-cover-toggle').click();$('#detail-cover-find').click();await until(()=>matchingDialog.open&&!matchingState.busy&&matchingState.preview,'TVmaze cover search');
+    assert(matchingState.preview.purpose==='cover'&&!matchingDialog.querySelector('[data-match-field]'),'Find cover uses the same TVmaze adapter and the existing cover-only preview');
+    $('#matching-apply').click();await until(()=>!matchingState.busy&&!matchingDialog.open,'save cover');
+    assert((await callApi('get_item',item.id)).description===priorDescription,'Changing a TVmaze cover preserves other metadata');
+    $('#detail-dialog').close();await wait();
+    const known=await callApi('add_item',{title:'My saved television show',original_title:'Fixture Show',category:'anime',status:'completed',description:'Personal description',source_provider:'tvmaze',source_id:'3'});items.push(known);
+    const beforeFill=await pywebview.api.test_catalog_call_count();await openEnrichment([known.id]);
+    $('[data-fill-field=genres]').click();await until(()=>!matchingState.busy&&matchingState.fillFields.includes('genres'),'select genres for Fill');
+    assert(matchingState.selection.has(known.id)&&$('#enrichment-provider option[value=tvmaze]')&&await pywebview.api.test_catalog_call_count()===beforeFill,'Fill prepares the selection offline and lists TVmaze before starting');
+    $('#matching-create').click();await until(()=>!matchingState.busy&&!matchingState.running&&matchingState.batch,'fill TVmaze details');
+    assert(matchingState.batch.sources.tvmaze===1&&matchingState.batch.counts.enriched===1,'Fill runs and applies the verified saved-ID match');
+    const filled=await callApi('get_item',known.id);
+    assert(filled.release_year===2005&&filled.genres.length&&filled.has_cover&&filled.title===known.title&&filled.description===known.description&&filled.status===known.status,'Known-ID Fill saves missing TVmaze fields and preserves personal values');
+    matchingDialog.close();await wait();
+    for(const item of items)await callApi('delete_item',item.id,true);items.length=0;
+    await pywebview.api.test_sources_fixture(true);fixture=false;await loadItems();
+    assert(JSON.stringify((await callApi('get_library')).items)===JSON.stringify(before),'Source scenarios preserve all earlier isolated library records');
+    assert(window.feinlistErrors.length===0,'Source scenarios produce no unhandled JavaScript errors');
+    return {ok:true,checks,restart_expected:before};
+  }catch(error){return {ok:false,checks,error:String(error),matching_error:$('#matching-error')?.textContent,settings_error:$('#settings-error')?.textContent,js_errors:window.feinlistErrors};}
+  finally{
+    await pywebview.api.test_source_credentials_fixture(true);
+    for(const id of ['matching-dialog','detail-dialog','settings-dialog','credits-dialog'])if($('#'+id).open)$('#'+id).close();
+    for(const item of items)await callApi('delete_item',item.id,true);
+    if(fixture)await pywebview.api.test_sources_fixture(true);
+  }
+})();

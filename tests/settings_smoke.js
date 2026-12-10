@@ -1,0 +1,66 @@
+(async()=>{
+  const checks=[],$=s=>document.querySelector(s),wait=(ms=30)=>new Promise(resolve=>setTimeout(resolve,ms));
+  const assert=(condition,label)=>{if(!condition)throw new Error(label);checks.push(label);};
+  async function until(test,label){const end=Date.now()+9000;while(Date.now()<end){if(test())return;await wait();}throw new Error(`Timed out: ${label}`);}
+  async function change(selector,value){$(selector).value=value;$(selector).dispatchEvent(new Event("change",{bubbles:true}));await wait(100);}
+  try {
+    settingsState.tab="interface";
+    const metadata=await callApi("add_item",{title:"Главная",description:"Настройки",genres:["Фильм"],category:"movie"});
+    await loadItems();
+    const before=(await callApi("get_library")).items;
+    const brand=$(".brand");
+    const event=new MouseEvent("contextmenu",{bubbles:true,cancelable:true});brand.dispatchEvent(event);
+    await until(()=>$("#settings-dialog").open,"right-click settings");
+    assert(event.defaultPrevented,"Only the logo contextmenu opens Settings and suppresses the browser menu");
+    const elsewhere=new MouseEvent("contextmenu",{bubbles:true,cancelable:true});$("#settings-title").dispatchEvent(elsewhere);
+    assert(!elsewhere.defaultPrevented,"Context menus outside the logo are not globally suppressed by app handlers");
+    assert(document.querySelectorAll("[data-settings-tab]").length===4,"Settings have four compact sections");
+    assert(!$("#interface-language")&&!("language" in preferences)&&document.documentElement.lang==="en","English is the only interface language");
+    assert($("[data-nav=home]").textContent==="Home"&&$("[data-nav=games]").textContent==="Games","Navigation is English");
+    assert(plural(1,text.counts.movie)==="movie"&&plural(2,text.counts.movie)==="movies"&&plural(21,text.counts.movie)==="movies","English counters use correct singular and plural forms");
+    assert([...document.querySelectorAll(".card-title")].some(node=>node.textContent==="Главная"),"UI language never translates a work title even if it matches a navigation label");
+    renderDetail(metadata);await wait(30);
+    assert($("#detail-title").textContent==="Главная"&&$(".detail-description").textContent==="Настройки"&&$(".detail-tags").textContent.includes("Фильм"),"Titles, descriptions and genres remain untouched by UI localization");
+    await change("#status-display","dot");
+    await until(()=>preferences.status_display==="dot","dot mode");
+    const badge=$(".status-pill");
+    assert(badge&&getComputedStyle(badge.querySelector(".status-name")).display==="none"&&badge.title,"Dot status mode keeps the colored indicator and accessible status tooltip");
+    await change("#status-display","hidden");await until(()=>preferences.status_display==="hidden","hidden mode");
+    assert(getComputedStyle($(".status-pill")).display==="none","Hidden status mode removes cover badges");
+    assert(JSON.stringify((await callApi("get_library")).items)===JSON.stringify(before),"Presentation settings never modify SQLite work data or statuses");
+    await change("#status-display","full");await until(()=>preferences.status_display==="full","full mode");
+    assert(getComputedStyle($(".status-pill .status-name")).display!=="none","Full status mode restores the label");
+    $('[data-settings-tab="sources"]').click();
+    assert(document.querySelectorAll(".settings-source").length===6&&!$('[data-provider="steam"]'),"Only saved keyed sources and the three built-in services are shown");
+    assert(!$('[data-provider="steam_store"] input')&&!$('[data-provider="steam_posters"] input')&&$('[data-key-check="steam_store"]')&&$('[data-key-check="steam_posters"]'),"Keyless Steam services offer real availability checks without key inputs");
+    $('[data-provider="omdb"]').open=true;$("[data-key-edit=omdb]").click();
+    assert($("#key-omdb").type==="password"&&$("#key-omdb").value==="","A saved source key is never populated in the password field");
+    $("#key-omdb").value="fake-settings-only";
+    $('[data-key-form="omdb"]').requestSubmit();await until(()=>!settingsState.busy,"key save");
+    assert(settingsState.sources.omdb.saved&&!settingsState.sources.omdb.verified&&$("#key-omdb").value==="","Saving a key clears the field and does not claim a verified connection");
+    $("[data-key-check=omdb]").click();await until(()=>!settingsState.busy,"source check");
+    assert(settingsState.sources.omdb.verified&&$('[data-provider="omdb"] .connection-state').dataset.state==="verified","One synthetic source check changes the state to Connected");
+    $("[data-key-remove=omdb]").click();await until(()=>!settingsState.busy,"key removal");
+    assert(!settingsState.sources.omdb.saved&&settingsState.sources.rawg.saved&&settingsState.sources.tmdb.saved,"Removing OMDb leaves the other stored keys intact");
+    await pywebview.api.test_catalogs(true);
+    $('[data-settings-tab="about"]').click();
+    assert($("#settings-content").textContent.includes("0.9.2")&&!$("#settings-content a[href*=github]"),"About displays the app version without inventing a repository URL");
+    $("#settings-dialog").close();await wait(50);
+    document.dispatchEvent(new KeyboardEvent("keydown",{key:",",code:"Comma",ctrlKey:true,bubbles:true,cancelable:true}));
+    await until(()=>$("#settings-dialog").open,"Ctrl comma settings");
+    assert($("#settings-dialog").open,"Ctrl comma opens Settings using the standard physical key code");
+    $("#settings-dialog").close();await wait(50);
+    document.dispatchEvent(new KeyboardEvent("keydown",{key:"б",keyCode:188,ctrlKey:true,bubbles:true,cancelable:true}));
+    await until(()=>$("#settings-dialog").open,"Windows Cyrillic Ctrl comma settings");
+    assert($("#settings-dialog").open,"Ctrl comma also works with native Windows input lacking event.code in Cyrillic layout");
+    $("#settings-dialog").close();await wait(50);
+    location.hash="games";await wait(100);$(".brand").click();await until(()=>appState.route==="home","logo home");
+    assert(!$("#settings-dialog").open,"Left click on the logo retains Home navigation");
+    await openSettings();settingsState.tab="interface";renderSettings();
+    assert($("#settings-title").textContent==="Settings"&&$("[data-nav=home]").textContent==="Home","Settings remain English");
+    await change("#status-display","dot");
+    $("#settings-dialog").close();await wait(50);await loadItems();
+    assert(window.feinlistErrors.length===0,"Settings have no unhandled JavaScript errors");
+    return {ok:true,checks,settings_expected:{status_display:"dot"},restart_expected:(await callApi("get_library")).items};
+  }catch(error){return {ok:false,checks,error:String(error),js_errors:window.feinlistErrors};}
+})();

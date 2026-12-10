@@ -1,0 +1,17 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="600" height="900" viewBox="0 0 600 900">
+    <defs>
+      <linearGradient id="bg" x2="0.7" y2="1"><stop stop-color="#677169"/><stop offset="1" stop-color="#1d3434"/></linearGradient>
+      <radialGradient id="glow"><stop stop-color="#ffe4ad" stop-opacity=".8"/><stop offset="1" stop-color="#e9a568" stop-opacity="0"/></radialGradient>
+      <linearGradient id="gold" x2=".7" y2="1"><stop stop-color="#ffe6a1"/><stop offset=".5" stop-color="#b27d36"/><stop offset="1" stop-color="#4c3d25"/></linearGradient>
+      <linearGradient id="mist" x2="0" y2="1"><stop stop-color="#bed8cd" stop-opacity="0"/><stop offset="1" stop-color="#bed8cd" stop-opacity=".8"/></linearGradient>
+      <filter id="blur"><feGaussianBlur stdDeviation="18"/></filter>
+      <filter id="grain"><feTurbulence baseFrequency=".7" numOctaves="3" stitchTiles="stitch"/></filter>
+    </defs>
+    <rect width="100%" height="100%" fill="url(#bg)"/>
+    <circle cx="350" cy="300" r="270" fill="#c6c6ab" opacity=".17" filter="url(#blur)"/>
+      <path d="M330 120C183 174 196 450 330 514C394 473 394 185 330 120Z" fill="#222d2c"/><path d="M330 120C240 232 243 421 330 514" fill="none" stroke="#4b5550" stroke-width="2"/>
+      <path d="M0 455Q200 430 600 490V900H0" fill="url(#mist)"/>
+      <path d="M0 610 100 552 210 609 340 563 600 640V900H0" fill="#384642"/><path d="M0 660Q300 590 600 677V900H0" fill="#233534"/>
+      <text x="300" y="780" text-anchor="middle" fill="#ece7df" font-family="Segoe UI, sans-serif" font-size="40" font-weight="400" letter-spacing="7">A R R I V A L</text>
+    <rect width="100%" height="100%" opacity=".045" filter="url(#grain)"/>
+    </svg>
